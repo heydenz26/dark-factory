@@ -1,44 +1,63 @@
-# Dark Factory — a three-seat agent factory in BAND
+# Dark Factory — a three-seat agent factory builds Exposure
 
-Entry for the Dark Factory Hackathon (Starfield Labs x BAND),
-14–21 Dec 2026. Entrant: Satria (solo).
+Entry for the Dark Factory Hackathon (Starfield Labs x BAND), 14–21 Dec
+2026. Entrant: Satria (solo), Indonesia. Track: **Exposure**.
 
 Three coding-agent seats — planner, builder, checker — each with its own
-generic mandate (`mandates/`), run in one BAND room. The job is posted
-once, mentioning the planner; after that there is no human steering.
-Planner stages the work, builder implements with evidence, checker
-re-runs everything itself and returns a pass/fail verdict.
-
-## Status
-
-- Pre-kick-off preparation (12–14 Dec 2026): seats registered and
-  connected, mandates installed, rehearsal handoff passed end to end
-  (see `room-export/rehearsal-summary.md`).
-- The submitted run starts at kick-off (15 Dec 2026 00:00 WIB /
-  14 Dec 18:00 GMT+1) in a fresh room. `FACTORY.md` sections marked
-  _(run)_ are filled from that run's actual record — nothing here
-  describes the task in advance, and the mandates stay generic by
-  design. `check_mandate.py` mechanically flags task-specific detail
-  (endpoint paths, status codes, field names, URLs, superlatives) in
-  mandate files:
-
-  ```
-  python3 check_mandate.py mandates/planner.md mandates/builder.md mandates/checker.md
-  # checked 3 files, 0 findings
-  ```
-
-- Rehearsal proof of the handoff loop:
-
-  ```
-  ./rehearsal/check.sh
-  # PASS: rehearsal/hello.txt matches the exact expected bytes
-  ```
+generic mandate (`mandates/`), worked in one BAND room. The job was
+dispatched once, mentioning the planner; after that there was no human
+steering of design, verdicts or fixes. The planner staged the work and
+posted each stage's complete spec to both other seats, the builder
+implemented and committed with evidence, and the checker independently
+re-ran everything from a clean state and returned pass/fail verdicts —
+including one real FAIL it caught in stage 1 (50 concurrent requests
+breaching the 1-second limit), which the builder fixed and the checker
+rechecked to PASS. The full room log is `room.json`.
 
 ## Layout
 
-- `FACTORY.md` — the run record: band, models, timeline, evidence.
-- `mandates/` — generic per-seat mandates (process only).
-- `check_mandate.py` — mandate genericity checker.
-- `rehearsal/` — exact-byte file + check produced in the rehearsal room.
-- `room-export/` — rehearsal summary and work board; the submitted
-  run's export lands here after the run.
+- `FACTORY.md` — the factory: seats, design choices, costs, failure
+  handling, run record, and how to stand it up again.
+- `mandates/` — one generic mandate per seat (process only, no track
+  detail), each naming the seat's harness and model.
+- `room.json` — the BAND room, downloaded unchanged (full session).
+- `usage.json` — tokens the seats used, per model.
+- `stage-1/` … `stage-4/` — one complete, buildable service per stage,
+  each carried forward from the previous stage and never changed after
+  the next stage opened. Each has its own `Dockerfile`, `RUN.md`, source
+  and the band's own spec-derived `verify.py` suite.
+- `check_mandate.py` — mechanically flags track-specific detail in
+  mandate files (0 findings on the three mandates here).
+
+## The service
+
+Exposure tracks which software a fleet runs, which published advisories
+it is exposed to, and which upgrades to make each day with the
+maintenance slots available. Stage 1: deployments, releases, advisories,
+scans, exposures with fix-by days, daily patch plan. Stage 2: four
+package ecosystems with their own version ordering, shared-slot upgrades,
+operations dashboard. Stage 3: release requirements/dependencies,
+top-level exposure provenance, historical reads. Stage 4: amended and
+withdrawn advisories, late scans, accepted risk, failed upgrades.
+
+Run any stage (see its `RUN.md`):
+
+```
+cd stage-4
+docker build -t exposure-stage-4 .
+docker run --rm -e PORT=8080 -p 8080:8080 exposure-stage-4
+curl localhost:8080/health
+```
+
+Python standard library only; no outbound network needed at build or run
+time beyond the base image. Configuration is environment-only.
+
+## Run record
+
+- Stage 1 PASS `03b803a` · Stage 2 PASS `a615196` · Stage 3 PASS
+  `150c818` · Stage 4 committed `c6031e7` (builder suite and the
+  checker's independent temporal fixtures passed; the checker's final
+  verdict was cut off when the seats' shared model account hit its usage
+  limit — recorded honestly in `FACTORY.md` and visible in `room.json`).
+- One human message after dispatch: an infrastructure note after the
+  host machine restarted mid-stage-3. No design or debugging input.

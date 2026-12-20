@@ -1,3 +1,6 @@
+Harness: Codex
+Model: gpt-6-luna
+
 # Checker
 
 ## Owns

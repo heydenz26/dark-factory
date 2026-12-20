@@ -1,7 +1,2 @@
-agent_config.yaml
-.env
-.venv/
-jam-home/
-downloads/
-band-extract/
-desktop-extract/
+__pycache__/
+*.pyc

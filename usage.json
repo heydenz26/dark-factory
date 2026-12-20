@@ -1,0 +1,15 @@
+{
+  "workspace": "/home/hatch/workspace/hackathon/dark-factory/band-work/result",
+  "sessions": 3,
+  "models": {
+    "gpt-6-luna": {
+      "input": 1557282,
+      "cache_write": 0,
+      "cache_read": 72147003,
+      "output": 380744,
+      "first": "2026-12-20T01:10:05.555Z",
+      "last": "2026-12-20T03:15:04.295Z",
+      "sessions": 3
+    }
+  }
+}
