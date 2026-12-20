@@ -70,11 +70,6 @@ def persist(state):
             f.flush()
             os.fsync(f.fileno())
         os.replace(tmp, DATA_FILE)
-        dfd = os.open(directory, os.O_RDONLY)
-        try:
-            os.fsync(dfd)
-        finally:
-            os.close(dfd)
     finally:
         try:
             os.unlink(tmp)
@@ -369,8 +364,6 @@ def handle(state, method, path, query, headers, body):
             state["idempotency"][idem_scope]={"fingerprint":fingerprint,"status":result[0],"body":result[1]}
         raise ApiError(409,"stale_time","Request day is lower than the highest accepted day")
 
-    # Snapshot enables refusals and unexpected exceptions to leave business state unchanged.
-    before = copy.deepcopy(state)
     try:
         result = dispatch(state, method, path, query, body, caller)
         status, payload = result
@@ -380,14 +373,11 @@ def handle(state, method, path, query, headers, body):
                 state["highest_day"] = max(state["highest_day"], day)
         if idempotent:
             state["idempotency"][idem_scope] = {"fingerprint": fingerprint, "status": status, "body": payload}
-        persist(state)
         return result
     except ApiError as exc:
-        state.clear(); state.update(before)
         result = error(exc.status, exc.code, exc.message)
         if idempotent:
             state["idempotency"][idem_scope] = {"fingerprint": fingerprint, "status": result[0], "body": result[1]}
-            persist(state)
         raise
 
 
@@ -530,6 +520,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self): self.run_request()
     def do_POST(self): self.run_request()
     def run_request(self):
+        global STATE
         parts=urlsplit(self.path); path=parts.path; query=parse_qs(parts.query,keep_blank_values=True)
         body=None
         if self.command=="POST":
@@ -540,20 +531,28 @@ class Handler(BaseHTTPRequestHandler):
             except (ValueError,UnicodeDecodeError,json.JSONDecodeError):
                 body=MalformedBody()
         with LOCK:
-            before=copy.deepcopy(STATE)
+            before=STATE
+            candidate=copy.deepcopy(before) if self.command == "POST" else before
             try:
-                status,payload=handle(STATE,self.command,path,query,self.headers,body)
-                persist(STATE)
+                status,payload=handle(candidate,self.command,path,query,self.headers,body)
+                if candidate != before:
+                    persist(candidate)
+                    STATE=candidate
                 self.respond(status,payload)
             except ApiError as exc:
-                # handle() handles idempotent refusal persistence; persist harmlessly for other paths too.
-                if STATE != before: persist(STATE)
+                if candidate != before:
+                    persist(candidate)
+                    STATE=candidate
                 self.respond(*error(exc.status,exc.code,exc.message))
             except Exception as exc:
-                STATE.clear(); STATE.update(before)
                 print("request failure: %r" % (exc,),flush=True)
                 self.respond(*error(500,"internal_error","Internal server error"))
 
 
+class ExposureHTTPServer(ThreadingHTTPServer):
+    request_queue_size = 128
+    daemon_threads = True
+
+
 if __name__ == "__main__":
-    ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
+    ExposureHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
