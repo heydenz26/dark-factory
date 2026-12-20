@@ -74,6 +74,8 @@ def main():
             check(request(base,"/releases","POST",{"package":"libz","version":"1.3.0","day":2},"feed-secret","stale")[0] == 409,"stale day is refused")
             exported=request(base,"/_test/export")
             check(exported[0] == 200,"state export is available")
+            tampered=json.loads(json.dumps(exported[1])); tampered["state"]["highest_day"]+=1
+            check(request(base,"/_test/import","POST",tampered)[0] == 422,"modified export is rejected")
             proc.kill(); proc.wait(timeout=2)
             proc=subprocess.Popen([sys.executable, os.path.join(ROOT,"server.py")],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.STDOUT)
             for _ in range(100):

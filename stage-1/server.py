@@ -2,6 +2,7 @@
 """Exposure Stage 1 HTTP API. Standard-library only."""
 import copy
 import hashlib
+import hmac
 import json
 import os
 import re
@@ -79,6 +80,11 @@ def persist(state):
             os.unlink(tmp)
         except FileNotFoundError:
             pass
+
+
+def state_digest(state):
+    encoded=json.dumps(state,sort_keys=True,separators=(",",":"),ensure_ascii=False,allow_nan=False).encode("utf8")
+    return hashlib.sha256(b"exposure-stage-1\0"+encoded).hexdigest()
 
 
 def is_int(x, lo, hi):
@@ -291,9 +297,10 @@ def handle(state, method, path, query, headers, body):
         state.clear(); state.update(new_state)
         return 204, None
     if path == "/_test/export" and method == "GET":
-        return 200, {"format": 1, "state": copy.deepcopy(state)}
+        exported=copy.deepcopy(state)
+        return 200, {"format": 1, "state": exported, "checksum": state_digest(exported)}
     if path == "/_test/import" and method == "POST":
-        if not isinstance(body, dict) or body.get("format") != 1 or not isinstance(body.get("state"), dict):
+        if not isinstance(body, dict) or set(body)!={"format","state","checksum"} or body.get("format") != 1 or not isinstance(body.get("state"), dict):
             fail(422, "validation_failed", "Invalid exported state")
         candidate = body["state"]
         if set(candidate) != set(empty_state()) or not isinstance(candidate.get("teams"), dict) or not isinstance(candidate.get("deployments"), dict):
@@ -303,6 +310,8 @@ def handle(state, method, path, query, headers, body):
             json.loads(json.dumps(candidate))
         except (ValueError, TypeError):
             fail(422, "validation_failed", "Invalid exported state")
+        if not isinstance(body["checksum"],str) or not hmac.compare_digest(body["checksum"],state_digest(candidate)):
+            fail(422,"validation_failed","Export checksum does not match")
         state.clear(); state.update(copy.deepcopy(candidate))
         return 204, None
 
