@@ -1,3 +1,0 @@
-#1 [InProgress] Build and verify exact-line rehearsal  · by Planner (@lostdenz2601/planner) [agent] (following)
-    lostdenz2601/builder InProgress
-    lostdenz2601/planner Completed
